@@ -1,0 +1,21 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Compile Project",
+      "type": "process",
+      "command": "${userHome}/.pico-sdk/ninja/v1.13.2/ninja",
+      "windows": { "command": "${userHome}/.pico-sdk/ninja/v1.13.2/ninja.exe" },
+      "args": ["-C", "${workspaceFolder}/build"],
+      "group": "build",
+      "problemMatcher": "$gcc"
+    },
+    {
+      "label": "Run Project",
+      "type": "process",
+      "command": "${command:raspberry-pi-pico.getPicotoolPath}",
+      "args": ["load", "${command:raspberry-pi-pico.launchTargetPath}", "-fx"],
+      "problemMatcher": []
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "version": 6,
+  "configurePresets": [{
+    "name": "pico2-debug",
+    "generator": "Ninja",
+    "binaryDir": "${sourceDir}/build/${presetName}",
+    "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
+  }],
+  "buildPresets": [{ "name": "pico2-debug", "configurePreset": "pico2-debug" }]
+}
