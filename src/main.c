@@ -1,22 +1,45 @@
 #include <stdint.h>
 #include <stdio.h>
 
-#include "pico/stdlib.h"
-#include "hardware/dma.h"
+#include "core1.h"
 #include "drivers/nibble_rx.h"
+#include "hardware/dma.h"
+#include "pico/stdlib.h"
 
-static int64_t calculate_block(const mac_block_t *block) {
+typedef struct {
+  const mac_block_t *block;
+  int start, end; // bounds of MAC
+} mac_range_t;
+
+static int64_t mac_range(const void *arg) {
+  const mac_range_t *range = arg;
   int64_t sum = 0;
-
-  for (int i = 0; i < BLOCK_LEN; i++) {
-    sum += (int32_t)block->a[i] * (int32_t)block->b[i];
+  for (int i = range->start; i < range->end; i++) {
+    sum +=
+        (int32_t)range->block->a[i] *
+        (int32_t)
+            range->block->b[i]; // only calculate over bounded range, boundery
+                                // is where split occurs between cores
   }
-
   return sum;
+}
+
+// split job and execute across 2 cores
+static int64_t calculate_block(const mac_block_t *block) {
+  mac_range_t split0 = {block, 0, BLOCK_LEN / 2};
+  mac_range_t split1 = {block, BLOCK_LEN / 2, BLOCK_LEN};
+  core1_submit(mac_range, &split1);
+  int64_t sum0 = mac_range(&split0);
+
+  int64_t sum1;
+  while (!core1_collect(&sum1, 10)) {
+  }
+  return sum0 + sum1;
 }
 
 int main() {
   stdio_init_all();
+  core1_init();
   for (uint pin = DATA_BASE; pin < DATA_BASE + 4; pin++) {
     gpio_init(pin);
     gpio_set_dir(pin, GPIO_IN);
@@ -42,34 +65,11 @@ int main() {
   mac_block_t block;
 
   while (true) {
-    //         printf("Hello, world!\n");
-    //         sleep_ms(1000);
-    // uint16_t recieved = 0;
-    // gpio_put(READY, 1);
-    // receive_block(&block);
-    // gpio_put(READY, 0);
-    receive_block_pio_dma(pio, rx_sm, dma_channel, &block);
+    // receive_block_pio_dma(pio, rx_sm, dma_channel, &block);
 
-    int64_t partial_sum = calculate_block(&block);
-    send_u64_pio(pio, tx_sm, (uint64_t)partial_sum);
+    int64_t result = calculate_block(&block);
 
-    // for (int i = 0; i < NIBBS_LENGTH; i++) {
-    //     wait_for_rising_edge();
-    //     recieved = (uint16_t)((recieved << 4) | read_nibb());
-    // }
-    // gpio_put(READY, 0);
-    // release_data_bus();
-
-    // sleep_us(2);
-
-    // for (int i = NIBBS_LENGTH - 1; i >= 0; --i) {
-    //     uint8_t nibble = (recieved >> (i * 4)) & 0x0Fu;
-    //     write_nibb(nibble);
-    //     wait_for_rising_edge();
-    // }
-
-    // release_data_bus();
-    // sleep_us(2);
+    // send_u64_pio(pio, tx_sm, (uint64_t)result);
   }
 }
 // }
