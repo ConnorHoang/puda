@@ -6,9 +6,9 @@
 #include "pico/stdlib.h"
 // #include "hardware/spi.h"
 // #include "hardware/i2c.h"
+#include "drivers/nibble_rx.c"
 #include "hardware/dma.h"
 #include "hardware/pio.h"
-#include "nibble_rx.pio.h"
 
 // #include "hardware/timer.h"
 // #include "hardware/watchdog.h"

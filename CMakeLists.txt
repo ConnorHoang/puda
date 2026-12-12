@@ -15,7 +15,7 @@ if (EXISTS ${picoVscode})
     include(${picoVscode})
 endif()
 # ====================================================================================
-# build against the pinned submodule, not the extension's copy of the SDK
+# build against the pinned submodule,
 set(PICO_SDK_PATH ${CMAKE_CURRENT_LIST_DIR}/lib/pico-sdk)
 set(PICO_BOARD pico2 CACHE STRING "Board type")
 
@@ -24,10 +24,24 @@ project(puda C CXX ASM)
 set(CMAKE_C_STANDARD 11)
 pico_sdk_init()
 
-add_executable(puda src/main.c)
-target_link_libraries(puda pico_stdlib hardware_dma hardware_pio)
+add_executable(
+    puda
+    src/main.c
+    src/core1.c
+    src/drivers/nibble_rx.c
+)
 
-pico_generate_pio_header(puda ${CMAKE_CURRENT_LIST_DIR}/src/nibble_rx.pio)
+target_include_directories(puda PRIVATE src)
+
+target_link_libraries(
+    puda
+    pico_stdlib
+    pico_multicore
+    hardware_dma
+    hardware_pio
+)
+
+pico_generate_pio_header(puda ${CMAKE_CURRENT_LIST_DIR}/src/drivers/nibble_rx.pio)
 
 pico_enable_stdio_usb(puda 1)
 pico_enable_stdio_uart(puda 0)
