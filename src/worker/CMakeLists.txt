@@ -1,8 +1,5 @@
 add_executable(worker
     main.c
-    worker_comm.c
-    compute.c
-    core1.c
     drivers/nibble_rx.c
 )
 

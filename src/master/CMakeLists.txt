@@ -13,7 +13,7 @@ target_link_libraries(
     hardware_pio
 )
 
-pico_generate_pio_header(puda ${CMAKE_CURRENT_LIST_DIR}/drivers/nibble_rx.pio)
+#pico_generate_pio_header(master ${CMAKE_CURRENT_LIST_DIR}/drivers/nibble_rx.pio)
 
 pico_enable_stdio_usb(master 1)
 pico_enable_stdio_uart(master 0)
