@@ -24,25 +24,6 @@ project(puda C CXX ASM)
 set(CMAKE_C_STANDARD 11)
 pico_sdk_init()
 
-add_executable(
-    puda
-    src/main.c
-    src/core1.c
-    src/drivers/nibble_rx.c
-)
+add_subdirectory(src/master)
+add_subdirectory(src/worker)
 
-target_include_directories(puda PRIVATE src)
-
-target_link_libraries(
-    puda
-    pico_stdlib
-    pico_multicore
-    hardware_dma
-    hardware_pio
-)
-
-pico_generate_pio_header(puda ${CMAKE_CURRENT_LIST_DIR}/src/drivers/nibble_rx.pio)
-
-pico_enable_stdio_usb(puda 1)
-pico_enable_stdio_uart(puda 0)
-pico_add_extra_outputs(puda)
