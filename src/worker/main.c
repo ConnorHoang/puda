@@ -5,7 +5,8 @@
 
 int main(void) {
     stdio_init_all();
-
+    sleep_ms(10000);
+    printf("Hello\n");
     if (!worker_bus_init()) {
         while (1) {
             tight_loop_contents();

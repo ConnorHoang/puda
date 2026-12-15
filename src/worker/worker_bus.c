@@ -8,6 +8,9 @@
 #include "../common/bus_config.h"
 #include "../common/nibble_bus.h"
 #include "nibble_bus.pio.h"
+#include <stdio.h>
+
+
 
 #define WORKER_PIO pio0
 #define WORKER_DATA_SM 0
@@ -189,9 +192,20 @@ bool worker_bus_wait_for_job(mac_block_t *block) {
     );
 
     gpio_put(WORKER_READY, true);
+    printf("Worker: RX armed, asserting READY\n");
+    printf("READY output: %d\n", gpio_get(WORKER_READY));
 
+//    while(true) {sleep_ms(1000);}
     // Wait for the DMA transfer to finish.
     dma_channel_wait_for_finish_blocking(dma_channel);
+    
+    printf("DMA finished!\n");
+
+    for (int i = 0; i < 10; i++) {
+        printf("rx_words[%d] = 0x%08lx\n",
+               i,
+               (unsigned long)rx_words[i]);
+    }
 
     // Wait for the PIO program to return to its initial pull.
     while (
@@ -246,7 +260,7 @@ bool worker_bus_send_result(int64_t result) {
     while (
         pio_sm_get_pc(WORKER_PIO, WORKER_DATA_SM) != tx_offset
     ) {
-        tight_loop_contents();
+        
     }
 
     gpio_put(WORKER_READY, false);

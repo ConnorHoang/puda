@@ -53,6 +53,7 @@ int main(void) {
     printf("Scheduler started\n");
 
     while (!scheduler_is_complete()) {
+       // printf("not complete\n");
         scheduler_run();
         
     }

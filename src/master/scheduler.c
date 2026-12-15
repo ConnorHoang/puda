@@ -8,7 +8,7 @@
 
 #include "bus_config.h"
 #include "mac_block.h"
-
+#include <stdio.h>
 
 // Worker states
 typedef enum {
@@ -90,7 +90,8 @@ bool scheduler_init(void) {
     memset(workers, 0, sizeof(workers));
 
     for (uint32_t i = 0; i < NUM_WORKERS; i++) {
-        workers[i].state = WORKER_WAITING_FOR_READY;
+        workers[i].state = WORKER_IDLE;
+
     }
 
     return worker_comm_init();
@@ -143,7 +144,7 @@ bool scheduler_start(
     memset(C, 0, (size_t)rows * cols * sizeof(int64_t));
 
     for (uint32_t i = 0; i < NUM_WORKERS; i++) {
-        workers[i].state = WORKER_WAITING_FOR_READY;
+        workers[i].state = WORKER_IDLE;
         workers[i].output_index = 0;
     }
 
@@ -179,18 +180,26 @@ static void dispatch_job(uint32_t worker_id) {
 // Mannage one worker
 
 static void service_worker(uint32_t worker_id) {
-
+    printf("servicing");
     worker_t *worker = &workers[worker_id];
-
+    
+    printf("state = %d, IDLE = %d\n",
+       (int)worker->state, (int)WORKER_IDLE);
+    
     switch (worker->state) {
 
         // Worker is ready for a job.
 
         case WORKER_IDLE:
-
-            if (next_job < total_jobs &&
-                worker_comm_worker_ready(worker_id)) {
-
+             bool ready = worker_comm_worker_ready(worker_id);
+             printf("Worker %lu: checking READY\n", (unsigned long)worker_id);
+             printf("Worker %lu: next_job=%lu, total_jobs=%lu, READY=%d\n",
+                (unsigned long)worker_id,
+                (unsigned long)next_job,
+                (unsigned long)total_jobs,
+                ready);
+            if (next_job < total_jobs && worker_comm_worker_ready(worker_id)) {
+                printf("Worker %lu: READY detected, dispatching\n", (unsigned long)worker_id);
                 dispatch_job(worker_id);
             }
 
@@ -198,7 +207,7 @@ static void service_worker(uint32_t worker_id) {
 
         // Wait for the outgoing transfer to finish.
         case WORKER_SENDING:
-
+            printf("Worker Sending\n");
             if (worker_comm_is_done(worker_id)) {
 
                 worker_comm_release(worker_id);
@@ -212,7 +221,7 @@ static void service_worker(uint32_t worker_id) {
         // READY now means its result is available.
 
         case WORKER_BUSY:
-
+            printf("WOrker busy");
             if (worker_comm_worker_ready(worker_id)) {
 
                 if (worker_comm_start_receive(worker_id)) {
@@ -225,7 +234,7 @@ static void service_worker(uint32_t worker_id) {
         // Wait for the result transfer.
 
         case WORKER_RECEIVING_RESULT: {
-
+            printf("Workerresulting");
             if (!worker_comm_is_done(worker_id)) {
                 break;
             }
@@ -252,6 +261,9 @@ static void service_worker(uint32_t worker_id) {
             }
 
             break;
+        default: 
+            printf("Unknown worker state: %d\n", (int)worker->state);
+            break;
     }
 }
 
@@ -262,6 +274,7 @@ static void service_worker(uint32_t worker_id) {
 void scheduler_run(void) {
 
     for (uint32_t i = 0; i < NUM_WORKERS; i++) {
+        //printf("Checking worker %lu \n", (unsigned long)i);
         service_worker(i);
     }
 }
@@ -271,7 +284,7 @@ void scheduler_run(void) {
 // Completion check
 
 bool scheduler_is_complete(void) {
-
+    //printf("Checking Complete");    
     return (
         total_jobs > 0 &&
         next_job == total_jobs &&
