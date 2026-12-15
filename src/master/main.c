@@ -60,13 +60,13 @@ int main(void) {
     
     printf("Result:\n");
 
-//    for (uint32_t i = 0; i < ROWS; i++) {
-//        for (uint32_t j = 0; j < COLS; j++) {
-//            printf("%lld ", (long long)C[i * COLS + j]);
-//        }
-//        printf("\n");
-//    }
-//    printf("Matrix multiplication complete!\n");
+    for (uint32_t i = 0; i < ROWS; i++) {
+        for (uint32_t j = 0; j < COLS; j++) {
+            printf("%lld ", (long long)C[i * COLS + j]);
+        }
+        printf("\n");
+    }
+    printf("Matrix multiplication complete!\n");
 
-    while (true) { printf("hi5"); sleep_ms(1000);}
+    while (true) { }
 }
