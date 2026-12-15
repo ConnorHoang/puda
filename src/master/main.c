@@ -17,12 +17,13 @@ int64_t C[ROWS * COLS];
 
 
 int main(void) {
+ 
     stdio_init_all();
 
-    sleep_ms(2000);
+    sleep_ms(10000);
 
     printf("PUDA Master starting...\n");
-
+    
     // Initialize Core 1.
     core1_init();
     
@@ -58,13 +59,13 @@ int main(void) {
     
     printf("Result:\n");
 
-    for (uint32_t i = 0; i < ROWS; i++) {
-        for (uint32_t j = 0; j < COLS; j++) {
-            printf("%lld ", (long long)C[i * COLS + j]);
-        }
-        printf("\n");
-    }
-    printf("Matrix multiplication complete!\n");
+//    for (uint32_t i = 0; i < ROWS; i++) {
+//        for (uint32_t j = 0; j < COLS; j++) {
+//            printf("%lld ", (long long)C[i * COLS + j]);
+//        }
+//        printf("\n");
+//    }
+//    printf("Matrix multiplication complete!\n");
 
-    while (true) {}
+    while (true) { printf("hi5"); sleep_ms(1000);}
 }

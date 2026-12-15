@@ -9,10 +9,8 @@
 #include "bus_config.h"
 #include "mac_block.h"
 
-// --------------------------------------------------
-// Worker states
-// --------------------------------------------------
 
+// Worker states
 typedef enum {
     WORKER_IDLE,             // Ready to receive a job.
     WORKER_SENDING,          // Master is sending a job.
@@ -31,10 +29,7 @@ typedef struct {
 static worker_t workers[NUM_WORKERS];
 
 
-// --------------------------------------------------
 // Matrix state
-// --------------------------------------------------
-
 static const int16_t *matrix_A;
 static const int16_t *matrix_B;
 static int64_t *matrix_C;
@@ -50,10 +45,7 @@ static uint32_t next_job;
 static uint32_t completed_jobs;
 
 
-// --------------------------------------------------
 // Generate a job
-// --------------------------------------------------
-
 static void generate_job(
     uint32_t job_index,
     worker_job_t *job,
@@ -91,10 +83,8 @@ static void generate_job(
 }
 
 
-// --------------------------------------------------
-// Initialization
-// --------------------------------------------------
 
+// Initialization
 bool scheduler_init(void) {
 
     memset(workers, 0, sizeof(workers));
@@ -107,9 +97,8 @@ bool scheduler_init(void) {
 }
 
 
-// --------------------------------------------------
+
 // Start matrix multiplication
-// --------------------------------------------------
 
 bool scheduler_start(
     const int16_t *A,
@@ -162,10 +151,8 @@ bool scheduler_start(
 }
 
 
-// --------------------------------------------------
-// Dispatch a job
-// --------------------------------------------------
 
+// Dispatch a job
 static void dispatch_job(uint32_t worker_id) {
 
     if (next_job >= total_jobs) {
@@ -188,9 +175,8 @@ static void dispatch_job(uint32_t worker_id) {
 }
 
 
-// --------------------------------------------------
-// Service one worker
-// --------------------------------------------------
+
+// Mannage one worker
 
 static void service_worker(uint32_t worker_id) {
 
@@ -198,9 +184,7 @@ static void service_worker(uint32_t worker_id) {
 
     switch (worker->state) {
 
-        // ------------------------------------------
         // Worker is ready for a job.
-        // ------------------------------------------
 
         case WORKER_IDLE:
 
@@ -212,11 +196,7 @@ static void service_worker(uint32_t worker_id) {
 
             break;
 
-
-        // ------------------------------------------
         // Wait for the outgoing transfer to finish.
-        // ------------------------------------------
-
         case WORKER_SENDING:
 
             if (worker_comm_is_done(worker_id)) {
@@ -228,11 +208,8 @@ static void service_worker(uint32_t worker_id) {
 
             break;
 
-
-        // ------------------------------------------
         // Worker is computing.
         // READY now means its result is available.
-        // ------------------------------------------
 
         case WORKER_BUSY:
 
@@ -245,10 +222,7 @@ static void service_worker(uint32_t worker_id) {
 
             break;
 
-
-        // ------------------------------------------
         // Wait for the result transfer.
-        // ------------------------------------------
 
         case WORKER_RECEIVING_RESULT: {
 
@@ -263,20 +237,13 @@ static void service_worker(uint32_t worker_id) {
             }
 
             worker_comm_release(worker_id);
-
             matrix_C[worker->output_index] += result;
-
             completed_jobs++;
-
             worker->state = WORKER_WAITING_FOR_READY;
-
             break;
         }
-
-
-        // ------------------------------------------
+        
         // Wait until the worker rearms its receiver.
-        // ------------------------------------------
 
         case WORKER_WAITING_FOR_READY:
 
@@ -289,9 +256,8 @@ static void service_worker(uint32_t worker_id) {
 }
 
 
-// --------------------------------------------------
+
 // Main scheduler loop
-// --------------------------------------------------
 
 void scheduler_run(void) {
 
@@ -301,9 +267,8 @@ void scheduler_run(void) {
 }
 
 
-// --------------------------------------------------
+
 // Completion check
-// --------------------------------------------------
 
 bool scheduler_is_complete(void) {
 
