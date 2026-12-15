@@ -26,4 +26,3 @@ pico_sdk_init()
 
 add_subdirectory(src/master)
 add_subdirectory(src/worker)
-

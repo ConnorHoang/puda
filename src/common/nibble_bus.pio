@@ -1,0 +1,75 @@
+.program nibble_tx
+
+; TX FIFO:
+
+; Data is shifted out least-significant nibble first.
+; The master changes data while CLOCK is low.
+; The worker samples data while CLOCK is high.
+
+.wrap_target
+    pull block
+    out x, 32
+
+tx_loop:
+    ; Wait until clock is low.
+
+tx_wait_low:
+    jmp pin tx_wait_low
+    out pins, 4
+
+tx_wait_high:
+    jmp pin tx_wait_fall
+    jmp tx_wait_high
+
+tx_wait_fall:
+    jmp pin tx_wait_fall
+
+    jmp x-- tx_loop
+.wrap
+
+
+.program nibble_rx
+
+; RX FIFO:
+; Receives packed 32-bit words.
+; Sample data on the rising edge of CLOCK.
+
+.wrap_target
+    pull block
+    out x, 32
+
+rx_loop:
+    ; Wait for clock to go high.
+
+rx_wait_high:
+    jmp pin rx_sample
+    jmp rx_wait_high
+
+rx_sample:
+    in pins, 4
+
+    ; Wait for clock to go low.
+rx_wait_low:
+    jmp pin rx_wait_low
+
+    jmp x-- rx_loop
+.wrap
+
+
+.program nibble_clock
+
+; TX FIFO:
+; Number of clock pulses minus one.
+;
+; Generates one complete clock pulse per nibble.
+
+.wrap_target
+    pull block
+    out x, 32
+
+clock_loop:
+    set pins, 1 [31]
+    set pins, 0 [31]
+
+    jmp x-- clock_loop
+.wrap

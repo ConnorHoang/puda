@@ -1,11 +1,18 @@
 add_executable(worker
     main.c
-    drivers/nibble_rx.c
+    worker_bus.c
+    compute.c
+
+    ../common/nibble_bus.c
+)
+
+pico_generate_pio_header(worker
+    ${CMAKE_CURRENT_LIST_DIR}/../common/nibble_bus.pio
 )
 
 target_include_directories(worker PRIVATE
     ${CMAKE_CURRENT_LIST_DIR}
-    ${CMAKE_CURRENT_LIST_DIR}/drivers
+    ${CMAKE_CURRENT_LIST_DIR}/../common
 )
 
 target_link_libraries(worker
@@ -13,10 +20,7 @@ target_link_libraries(worker
     pico_multicore
     hardware_dma
     hardware_pio
-)
 
-pico_generate_pio_header(worker
-    ${CMAKE_CURRENT_LIST_DIR}/drivers/nibble_rx.pio
 )
 
 pico_enable_stdio_usb(worker 1)

@@ -2,14 +2,21 @@
 #define SCHEDULER_H
 
 #include <stdbool.h>
-#include "sharedtask_queue.h"
+#include <stdint.h>
 
-void scheduler_init(void);
+bool scheduler_init(void);
 
-bool scheduler_submit(const mac_block_t *block);
+bool scheduler_start(
+    const int16_t *A,
+    const int16_t *B,
+    int64_t *C,
+    uint32_t rows,
+    uint32_t inner,
+    uint32_t cols
+);
 
 void scheduler_run(void);
 
-bool scheduler_getResult(worker_result_t *result);
+bool scheduler_is_complete(void);
 
 #endif
