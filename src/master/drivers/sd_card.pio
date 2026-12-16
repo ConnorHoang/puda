@@ -1,0 +1,20 @@
+; SPI Mode 0 (CPOL=0, CPHA=0), MSB-first full-duplex byte engine.
+;
+; Pin mapping:
+;   - side-set pin 0 : SCK (idle low)
+;   - OUT pin 0      : MOSI
+;   - IN pin 0       : MISO
+;
+; Configuration expectations:
+;   - out_shift: shift_right=false (MSB first), autopull=true, pull_threshold=8
+;   - in_shift : shift_right=false (MSB first), autopush=true, push_threshold=8
+;
+; 4 PIO clock cycles per SPI bit (2 cycles SCK low, 2 cycles SCK high).
+
+.program sd_spi
+.side_set 1
+
+.wrap_target
+    out pins, 1   side 0 [1]
+    in  pins, 1   side 1 [1]
+.wrap
