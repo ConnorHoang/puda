@@ -242,7 +242,8 @@ The scheduler can continue distributing work among the remaining workers, potent
 
 ## AI Usage
 
-Researching Pico functions, understanding code, brainstorming approaches
+Joseph
+Researching Pico functions and best build system practices, understanding code, learning about pio, brainstorming approaches. 
 
 Aaditya
 Understanding how DSP core works. Debugging assembly. Setting up tool chain and repo structure. Learning Cmake. General random debugging errors. Searching through datasheet / documentation when cmd-f wasnt enough.
