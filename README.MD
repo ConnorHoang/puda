@@ -239,9 +239,8 @@ An unexpected reset could interrupt that operation and leave the master waiting 
 Instead, we prioritize isolating failures and maintaining system operation rather than relying on board-wide resets. Independent worker states allow the scheduler to manage available workers separately, while dedicated READY signals prevent the master from assuming that a worker is available when it is not.
 This approach is particularly appropriate for our distributed architecture because the loss of an individual worker does not inherently require the entire system to stop. 
 The scheduler can continue distributing work among the remaining workers, potentially reducing overall performance but preserving functionality.
-## AI Usage
 
-Joseph
+## AI Usage
 
 Researching Pico functions, understanding code, brainstorming approaches
 
