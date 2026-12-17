@@ -198,7 +198,9 @@ bool worker_bus_wait_for_job(mac_block_t *block) {
 //    while(true) {sleep_ms(1000);}
     // Wait for the DMA transfer to finish.
     dma_channel_wait_for_finish_blocking(dma_channel);
-    
+
+    gpio_put(WORKER_READY, false);
+
     printf("DMA finished!\n");
 
     for (int i = 0; i < 10; i++) {
@@ -213,8 +215,6 @@ bool worker_bus_wait_for_job(mac_block_t *block) {
     ) {
         tight_loop_contents();
     }
-
-    gpio_put(WORKER_READY, false);
 
     pio_sm_set_enabled(
         WORKER_PIO,

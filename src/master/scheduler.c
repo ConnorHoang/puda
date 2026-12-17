@@ -9,6 +9,7 @@
 #include "bus_config.h"
 #include "mac_block.h"
 #include <stdio.h>
+#include "pico/time.h"
 
 // Worker states
 typedef enum {
@@ -179,12 +180,18 @@ static void dispatch_job(uint32_t worker_id) {
 
 // Mannage one worker
 
-static void service_worker(uint32_t worker_id) {
+static void service_worker(uint32_t worker_id, bool debug_print) {
     printf("servicing");
     worker_t *worker = &workers[worker_id];
     
-    printf("state = %d, IDLE = %d\n",
-       (int)worker->state, (int)WORKER_IDLE);
+    if (debug_print) {
+        printf("Worker %lu: state=%d, next_job=%lu, total_jobs=%lu, READY=%d\n",
+               (unsigned long)worker_id,
+               (int)worker->state,
+               (unsigned long)next_job,
+               (unsigned long)total_jobs,
+               worker_comm_worker_ready(worker_id));
+    }
     
     switch (worker->state) {
 
@@ -272,10 +279,18 @@ static void service_worker(uint32_t worker_id) {
 // Main scheduler loop
 
 void scheduler_run(void) {
+    static uint32_t last_debug_ms = 0;
+    uint32_t now_ms = to_ms_since_boot(get_absolute_time());
+    bool debug_print = false;
+
+    if (now_ms - last_debug_ms >= 1000u) {
+        last_debug_ms = now_ms;
+        debug_print = true;
+    }
 
     for (uint32_t i = 0; i < NUM_WORKERS; i++) {
         //printf("Checking worker %lu \n", (unsigned long)i);
-        service_worker(i);
+        service_worker(i, debug_print);
     }
 }
 
