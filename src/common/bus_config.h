@@ -17,7 +17,7 @@
 #define RESULT_NIBBLES 16
 #define RESULT_WORDS (RESULT_NIBBLES / 8)
 
-//master-side connectiosn
+//master-side connections (GP6..9 reserved for SD card SPI on PIO2)
 #define WORKER1_DATA_BASE 10
 #define WORKER1_CLOCK 14
 #define WORKER1_READY 15
@@ -30,7 +30,7 @@
 #define WORKER3_CLOCK 4
 #define WORKER3_READY 5
 
-//worker-side conenctions
+//worker-side connections
 #define WORKER_DATA_BASE 10
 #define WORKER_CLOCK 14
 #define WORKER_READY 15

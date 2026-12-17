@@ -1,0 +1,62 @@
+; SPI Mode 0 (CPOL=0, CPHA=0), MSB-first full-duplex byte engine.
+;
+; Pin mapping:
+;   - side-set pin 0 : SCK (idle low)
+;   - OUT pin 0      : MOSI
+;   - IN pin 0       : MISO
+;
+; Configuration expectations:
+;   - out_shift: shift_right=false (MSB first), autopull=true, pull_threshold=8
+;   - in_shift : shift_right=false (MSB first), autopush=true, push_threshold=8
+;
+; 4 PIO clock cycles per SPI bit (2 cycles SCK low, 2 cycles SCK high).
+
+.program sd_spi
+.side_set 1
+
+.wrap_target
+    out pins, 1   side 0 [1]
+    in  pins, 1   side 1 [1]
+.wrap
+
+
+; Wait in hardware for a specific 8-bit data start token (0xFE) while clocking
+; 0xFF (MOSI held high) at the exact same 4-cycle-per-bit SPI Mode 0 cadence.
+;
+; Pre-loaded via TX FIFO before enabling:
+;   1st word: expected token (0xFE)
+;   2nd word: max_bytes - 1 timeout count
+;
+; Raises PIO IRQ 0 when the token matches, or PIO IRQ 1 on timeout, then parks
+; with SCK low until the CPU reconfigures the state machine back to sd_spi.
+
+.program sd_wait_token
+.side_set 1
+
+    pull block          side 0
+    mov y, osr          side 0      ; Y = expected token (0xFE)
+    pull block          side 0
+    mov x, osr          side 0      ; X = byte timeout counter
+    set pins, 1         side 0      ; Hold MOSI high (send 0xFF bytes)
+
+byte_loop:
+    mov osr, x          side 0      ; Save timeout counter in OSR
+    mov isr, null       side 0      ; Clear ISR before shifting 8 bits
+    set x, 7            side 0      ; 8 bits per byte
+
+bit_loop:
+    nop                 side 0 [1]  ; SCK low (2 cycles)
+    in  pins, 1         side 1      ; SCK high, sample MISO (1 cycle)
+    jmp x-- bit_loop    side 1      ; SCK high (1 cycle)
+
+    mov x, isr          side 0      ; SCK returns low; X = received byte
+    jmp x!=y not_match  side 0
+    irq set 0           side 0      ; Token matched -> wake CPU via PIO IRQ 0
+done:
+    jmp done            side 0
+
+not_match:
+    mov x, osr          side 0      ; Restore timeout counter
+    jmp x-- byte_loop   side 0
+    irq set 1           side 0      ; Timed out -> wake CPU via PIO IRQ 1
+    jmp done            side 0

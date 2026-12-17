@@ -19,4 +19,6 @@ void scheduler_run(void);
 
 bool scheduler_is_complete(void);
 
+void scheduler_print_status(void);
+
 #endif
