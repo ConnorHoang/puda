@@ -104,11 +104,11 @@ The multicore subsystem uses the RP2350's second core to parallelize MAC operati
 Queue implementation:
 - `core1_init()` creates a job queue and a result queue and launches Core 1.
 - `core1_job_fn` is defines the struct for a queue context object to Core 1. A job takes one pointer to the `core1_job_fn` and returns a 64-bit result.
-- core1_submit(function, arg) adds a function to the Core 1 job queue.
-- Result collection: core1_collect(result, timeout_ms) waits for a job to finish. It then writes its result to the provided pointer which is defiend before. 
+- `core1_submit(function, arg)` adds a function to the Core 1 job queue.
+- `core1_collect(result, timeout_ms)` waits for a job to finish. It then writes its result to the provided pointer which is defiend before. 
 
-Computation implementation(compute_mac_block() ):
-1. The 64-pair block is divided into 2 halves inside the core, lower half and an upper half.
+Computation implementation(`compute_mac_block()` ):
+1. The 64-pair block is divided into 2 halves inside the core.
 2. The upper block is published to the Core 1 queue.
 3. cores compute in paralell.
 4. Core 0 collects Core 1's partial sum and adds it to its own. The total is sent back over the bus
@@ -131,7 +131,7 @@ The arm code uses SMLALD, which is an instruction from M33's DSP core. One SMLAL
 ```
 
 - a, b and count are defined by the c function in r0, r1 and r2. The result is summed across r3 (low word) and r12 (high word) as its a 64 bit word and returned in r0 and r1. r4 and r5 are allocated to handle scratch operations, are restored as previous state since arm mandates it.
-- SMLALD consumes elements in pairs as it processes 2 registers at a time, therefore count must be even and non-zero. `mac_range()` implements a check and calls mac_c() which is a plain C loop as a fallback.
+- SMLALD uses elements in pairs as it processes 2 registers at a time, therefore count must be even and non-zero. `mac_range()` implements a check and calls mac_c() which is a plain C loop as a fallback.
 - `mac_dsp.s` is listed in `src/worker/CMakeLists.txt.`
 - The assembly loop is 5 instructions per two elements in comparison, the C loop compiles to 11 instructions per element.
 
