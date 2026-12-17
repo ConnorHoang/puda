@@ -9,7 +9,7 @@
 
 /*
  * Dedicated PIO, GPIO, and DMA resources for SD card SPI.
- * Isolated from nibble_rx (pio0, GPIO 10..15).
+ * Isolated from nibble_bus (pio0/pio1, GPIO 0..5, 10..21).
  */
 #define SD_SPI_PIO       pio2
 #define SD_PIN_SCK       6u
