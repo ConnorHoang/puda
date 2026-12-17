@@ -108,18 +108,18 @@ Each worker Pico communicates with the master through a 4-bit data bus, a shared
 
 The communication process has two phases:
 
-Master sends a job to the worker:
-1. The worker enters its idle state and asserts its READY signal to indicate that it is available to receive data.
-2. The master polls for the READY signal and transmits the job data over the 4-bit data bus, sending one nibble per clock cycle.
-3. The worker's PIO state machine receives the incoming nibbles.
-4. DMA transfers the received data into the worker's memory.
-5.  Once the complete data block has been received, the worker deasserts READY and begins computation. <br><br>
-Worker returns the result:
-1. After completing its computation, the worker asserts READY again to indicate that its result is available.
+1. Master sends a job to the worker:
+   - The worker enters its idle state and asserts its READY signal to indicate that it is available to receive data.
+   - The master polls for the READY signal and transmits the job data over the 4-bit data bus, sending one nibble per clock cycle.
+   - The worker's PIO state machine receives the incoming nibbles.
+   - DMA transfers the received data into the worker's memory.
+   - Once the complete data block has been received, the worker deasserts READY and begins computation.
+   - Worker returns the result
+   - After completing its computation, the worker asserts READY again to indicate that its result is available.
 2. The master detects READY and initiates a read transaction.
-3. The master generates clock pulses and samples the 4-bit data bus, receiving one nibble per clock cycle.
-4. The received nibbles are transferred into the master's memory through DMA.
-5. Once the complete result has been received, the master releases the communication interface, and the worker can accept another job.
+   - The master generates clock pulses and samples the 4-bit data bus, receiving one nibble per clock cycle.
+   - The received nibbles are transferred into the master's memory through DMA.
+   - Once the complete result has been received, the master releases the communication interface, and the worker can accept another job.
 
 ### Scheduler
 The scheduler keeps track of each worker pico in a fsm with 5 states:
