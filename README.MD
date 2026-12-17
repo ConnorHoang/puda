@@ -142,9 +142,6 @@ As the computation is distributed across multiple boards, there are several ways
 - Dedicated ready signals which prevent the master from initiating transfers before a worker is prepared. 
 - Independent worker states allow the scheduler to track each workers state separely and manage concurrent jobs. This also allows the system to work even on just one worker pico. 
 
-
-## Challenges
-
 ## AI Usage
 
 Researching Pico functions, understanding code, brainstorming approaches
