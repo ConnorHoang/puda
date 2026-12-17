@@ -47,6 +47,8 @@ src
 - Connect all the Picos power and ground to a shared 3v3 and GND respectively 
 - Connect the SD card on Pins 6-9 (as defined in)
 - Connect 1-3 worker Picos to the following pins (as defined in src/common/bus_config.h)
+Note that the data wires consist of the base and the 3 PIN values above it, such that each worker pico takes up 6 consecutive pins on the master pico 
+
 ``` c
 //master-side connectiosn
 #define WORKER1_DATA_BASE 10
@@ -61,7 +63,7 @@ src
 #define WORKER3_CLOCK 4
 #define WORKER3_READY 5
 
-//worker-side conenctions
+//worker-side conenctions - same for all workers
 #define WORKER_DATA_BASE 10
 #define WORKER_CLOCK 14
 #define WORKER_READY 15
