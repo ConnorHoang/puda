@@ -131,42 +131,6 @@ picotool load -f build/src/worker/worker.uf2 //flashes worker uf2 to the connect
 sudo picocom -b 115200 /dev/ttyACM0 //allows for viewing of the output by monitoring the terminal 
 ```
 
-
-``` c
-//master-side connectiosn
-#define WORKER1_DATA_BASE 10
-#define WORKER1_CLOCK 14
-#define WORKER1_READY 15
-
-#define WORKER2_DATA_BASE 16
-#define WORKER2_CLOCK 20
-#define WORKER2_READY 21
-
-#define WORKER3_DATA_BASE 0
-#define WORKER3_CLOCK 4
-#define WORKER3_READY 5
-
-//worker-side conenctions - same for all workers
-#define WORKER_DATA_BASE 10
-#define WORKER_CLOCK 14
-#define WORKER_READY 15
-```
-- Use the following commands in the puda home directory to build and flash this project. Connect each pico to the laptop and 
-
-``` c
-// only need to run once, regardless of whether you are flashing to master / worker
-cmake -S . -B build
-cmake --build build
-
-
-// Use the command to flash to either master or pico
-picotool load -f build/src/master/master.uf2 //flashes master uf2 to the connected pico
-picotool load -f build/src/worker/worker.uf2 //flashes worker uf2 to the connected pico 
-
-//Allows you to monitor telem & output,
-sudo picocom -b 115200 /dev/ttyACM0 //allows for viewing of the output by monitoring the terminal 
-```
-
 ## Architecture
 
 ![PUDA architecture](assets/architecture.png)
