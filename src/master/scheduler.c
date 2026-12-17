@@ -9,7 +9,6 @@
 #include "bus_config.h"
 #include "mac_block.h"
 #include <stdio.h>
-#include "pico/time.h"
 
 // Worker states
 typedef enum {
@@ -180,74 +179,48 @@ static void dispatch_job(uint32_t worker_id) {
 
 // Mannage one worker
 
-static void service_worker(uint32_t worker_id, bool debug_print) {
-    printf("servicing");
+static void service_worker(uint32_t worker_id) {
     worker_t *worker = &workers[worker_id];
-    
-    if (debug_print) {
-        printf("Worker %lu: state=%d, next_job=%lu, total_jobs=%lu, READY=%d\n",
-               (unsigned long)worker_id,
-               (int)worker->state,
-               (unsigned long)next_job,
-               (unsigned long)total_jobs,
-               worker_comm_worker_ready(worker_id));
-    }
-    
+
     switch (worker->state) {
 
         // Worker is ready for a job.
-
-        case WORKER_IDLE:
-             bool ready = worker_comm_worker_ready(worker_id);
-             printf("Worker %lu: checking READY\n", (unsigned long)worker_id);
-             printf("Worker %lu: next_job=%lu, total_jobs=%lu, READY=%d\n",
-                (unsigned long)worker_id,
-                (unsigned long)next_job,
-                (unsigned long)total_jobs,
-                ready);
+        case WORKER_IDLE: {
             if (next_job < total_jobs && worker_comm_worker_ready(worker_id)) {
-                printf("Worker %lu: READY detected, dispatching\n", (unsigned long)worker_id);
+                printf("Worker %lu: dispatching job %lu/%lu\n",
+                       (unsigned long)worker_id,
+                       (unsigned long)(next_job + 1),
+                       (unsigned long)total_jobs);
                 dispatch_job(worker_id);
             }
-
             break;
+        }
 
         // Wait for the outgoing transfer to finish.
         case WORKER_SENDING:
-            printf("Worker Sending\n");
             if (worker_comm_is_done(worker_id)) {
-
                 worker_comm_release(worker_id);
-
                 worker->state = WORKER_BUSY;
             }
-
             break;
 
         // Worker is computing.
         // READY now means its result is available.
-
         case WORKER_BUSY:
-            printf("WOrker busy");
             if (worker_comm_worker_ready(worker_id)) {
-
                 if (worker_comm_start_receive(worker_id)) {
                     worker->state = WORKER_RECEIVING_RESULT;
                 }
             }
-
             break;
 
         // Wait for the result transfer.
-
         case WORKER_RECEIVING_RESULT: {
-            printf("Workerresulting");
             if (!worker_comm_is_done(worker_id)) {
                 break;
             }
 
             int64_t result;
-
             if (!worker_comm_get_result(worker_id, &result)) {
                 break;
             }
@@ -255,20 +228,23 @@ static void service_worker(uint32_t worker_id, bool debug_print) {
             worker_comm_release(worker_id);
             matrix_C[worker->output_index] += result;
             completed_jobs++;
+            printf("Worker %lu: completed job (%lu/%lu), partial=%lld\n",
+                   (unsigned long)worker_id,
+                   (unsigned long)completed_jobs,
+                   (unsigned long)total_jobs,
+                   (long long)result);
             worker->state = WORKER_WAITING_FOR_READY;
             break;
         }
-        
+
         // Wait until the worker rearms its receiver.
-
         case WORKER_WAITING_FOR_READY:
-
             if (worker_comm_worker_ready(worker_id)) {
                 worker->state = WORKER_IDLE;
             }
-
             break;
-        default: 
+
+        default:
             printf("Unknown worker state: %d\n", (int)worker->state);
             break;
     }
@@ -279,18 +255,10 @@ static void service_worker(uint32_t worker_id, bool debug_print) {
 // Main scheduler loop
 
 void scheduler_run(void) {
-    static uint32_t last_debug_ms = 0;
-    uint32_t now_ms = to_ms_since_boot(get_absolute_time());
-    bool debug_print = false;
-
-    if (now_ms - last_debug_ms >= 1000u) {
-        last_debug_ms = now_ms;
-        debug_print = true;
-    }
 
     for (uint32_t i = 0; i < NUM_WORKERS; i++) {
         //printf("Checking worker %lu \n", (unsigned long)i);
-        service_worker(i, debug_print);
+        service_worker(i);
     }
 }
 

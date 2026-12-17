@@ -50,11 +50,11 @@ static master_channel_t channels[NUM_WORKERS];
 // PIO1 SM0: Worker 3 clock
 // PIO1 SM1: Worker 3 data
 
-static const PIO worker_pio[NUM_WORKERS] = { pio0, pio0, pio1 };
+static const PIO worker_pio[] = { pio0, pio0, pio1 };
 
-static const uint worker_clock_sm[NUM_WORKERS] = { 0, 2, 0 };
+static const uint worker_clock_sm[] = { 0, 2, 0 };
 
-static const uint worker_data_sm[NUM_WORKERS] = { 1, 3, 1 };
+static const uint worker_data_sm[] = { 1, 3, 1 };
 
 static void configure_data_sm(
     master_channel_t *channel,
@@ -248,8 +248,9 @@ bool master_bus_init(void) {
     uint rx_offset[2];
     uint clock_offset[2];
 
-    // Load the shared PIO programs once per PIO block.
-    for (uint i = 0; i < 2; i++) {
+    // Load the shared PIO programs once per used PIO block.
+    uint pio_count = (NUM_WORKERS > 2) ? 2 : 1;
+    for (uint i = 0; i < pio_count; i++) {
         PIO pio = i == 0 ? pio0 : pio1;
 
         tx_offset[i] = pio_add_program(
@@ -300,6 +301,7 @@ bool master_bus_init(void) {
             channel->pio,
             channel->pins.clock_pin
         );
+        gpio_pull_down(channel->pins.clock_pin);
 
         // READY is driven by the worker.
         gpio_init(channel->pins.ready_pin);
@@ -308,6 +310,9 @@ bool master_bus_init(void) {
 
         // One DMA channel per worker.
         channel->dma_channel = dma_claim_unused_channel(true);
+
+        // Drive CLOCK low at idle before any worker transfer starts.
+        configure_clock_sm(channel);
     }
 
     return true;
