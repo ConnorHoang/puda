@@ -1,7 +1,9 @@
 #include "drivers/sd_card.h"
 
+#include <stddef.h>
+#include <stdio.h>
+
 #include "hardware/clocks.h"
-#include "hardware/dma.h"
 #include "hardware/gpio.h"
 #include "pico/stdlib.h"
 #include "sd_card.pio.h"
@@ -12,12 +14,6 @@
 #define SD_CMD_R1_POLLS       32
 #define SD_PIO_CYCLES_PER_BIT 4.0f
 
-typedef enum {
-    SD_DMA_STAGE_IDLE = 0,
-    SD_DMA_STAGE_PAYLOAD,
-    SD_DMA_STAGE_CRC
-} sd_dma_stage_t;
-
 typedef struct {
     bool hw_ready;
     bool card_ready;
@@ -25,17 +21,8 @@ typedef struct {
     PIO pio;
     uint sm;
     uint offset;
-    int tx_dma;
-    int rx_dma;
     uint32_t baud_hz;
-
-    volatile bool done_flag;
-    bool dma_busy;
-    sd_dma_stage_t stage;
 } sd_card_ctx_t;
-
-static const uint8_t g_sd_tx_ff = 0xFFu;
-static uint8_t g_sd_crc_buf[2];
 
 static sd_card_ctx_t g_sd = {
     .hw_ready = false,
@@ -44,12 +31,7 @@ static sd_card_ctx_t g_sd = {
     .pio = SD_SPI_PIO,
     .sm = 0u,
     .offset = 0u,
-    .tx_dma = -1,
-    .rx_dma = -1,
-    .baud_hz = 0u,
-    .done_flag = false,
-    .dma_busy = false,
-    .stage = SD_DMA_STAGE_IDLE
+    .baud_hz = 0u
 };
 
 static inline void cs_select(void) {
@@ -130,19 +112,6 @@ static bool pio_spi_hw_init(void) {
         return false;
     }
 
-    int tx_dma = dma_claim_unused_channel(false);
-    int rx_dma = dma_claim_unused_channel(false);
-    if (tx_dma < 0 || rx_dma < 0) {
-        if (tx_dma >= 0) {
-            dma_channel_unclaim((uint)tx_dma);
-        }
-        if (rx_dma >= 0) {
-            dma_channel_unclaim((uint)rx_dma);
-        }
-        pio_sm_unclaim(g_sd.pio, (uint)sm);
-        return false;
-    }
-
     uint offset = pio_add_program(g_sd.pio, &sd_spi_program);
 
     pio_gpio_init(g_sd.pio, SD_PIN_SCK);
@@ -150,7 +119,7 @@ static bool pio_spi_hw_init(void) {
     pio_gpio_init(g_sd.pio, SD_PIN_MISO);
     gpio_pull_up(SD_PIN_MISO);
 
-    // Bypass the 2-cycle input synchronizer on MISO so high-speed sampling
+    // Bypass the 2-cycle input synchronizer on MISO so 25 MHz sampling
     // matches the synchronous PIO SCK phase.
     pio_set_input_sync_bypass_with_mask(g_sd.pio, 1u << SD_PIN_MISO, 1u << SD_PIN_MISO);
 
@@ -162,7 +131,7 @@ static bool pio_spi_hw_init(void) {
     sm_config_set_in_shift(&c, false, true, 8);
 
     pio_sm_init(g_sd.pio, (uint)sm, offset, &c);
-    pio_sm_set_pins_with_mask(g_sd.pio, (uint)sm, 0u,
+    pio_sm_set_pins_with_mask(g_sd.pio, (uint)sm, 1u << SD_PIN_MOSI,
                               (1u << SD_PIN_SCK) | (1u << SD_PIN_MOSI));
     pio_sm_set_pindirs_with_mask(g_sd.pio, (uint)sm,
                                  (1u << SD_PIN_SCK) | (1u << SD_PIN_MOSI),
@@ -172,8 +141,6 @@ static bool pio_spi_hw_init(void) {
 
     g_sd.sm = (uint)sm;
     g_sd.offset = offset;
-    g_sd.tx_dma = tx_dma;
-    g_sd.rx_dma = rx_dma;
     g_sd.hw_ready = true;
 
     pio_spi_set_baudrate(SD_INIT_BAUD_HZ);
@@ -216,6 +183,7 @@ static bool sd_init_sequence(bool *is_sdhc) {
     cs_deselect();
     (void)pio_spi_xfer(0xFFu);
     if (r1 != 0x01u) {
+        printf("SD init: CMD0 failed (r1=0x%02x)\n", r1);
         return false;
     }
 
@@ -228,6 +196,8 @@ static bool sd_init_sequence(bool *is_sdhc) {
     cs_deselect();
     (void)pio_spi_xfer(0xFFu);
     if (r1 != 0x01u || r7[2] != 0x01u || r7[3] != 0xAAu) {
+        printf("SD init: CMD8 failed (r1=0x%02x, r7=%02x %02x %02x %02x)\n",
+               r1, r7[0], r7[1], r7[2], r7[3]);
         return false;
     }
 
@@ -252,6 +222,7 @@ static bool sd_init_sequence(bool *is_sdhc) {
         sleep_ms(10);
     }
     if (!ready) {
+        printf("SD init: ACMD41 timed out (last r1=0x%02x)\n", r1);
         return false;
     }
 
@@ -264,45 +235,12 @@ static bool sd_init_sequence(bool *is_sdhc) {
     cs_deselect();
     (void)pio_spi_xfer(0xFFu);
     if (r1 != 0x00u) {
+        printf("SD init: CMD58 failed (r1=0x%02x)\n", r1);
         return false;
     }
 
     *is_sdhc = ((ocr[0] & 0x40u) != 0u);
     return true;
-}
-
-static void arm_rx_tx_dma(uint8_t *dst, size_t len, bool write_inc) {
-    dma_channel_config tx_cfg = dma_channel_get_default_config((uint)g_sd.tx_dma);
-    channel_config_set_transfer_data_size(&tx_cfg, DMA_SIZE_8);
-    channel_config_set_read_increment(&tx_cfg, false);
-    channel_config_set_write_increment(&tx_cfg, false);
-    channel_config_set_dreq(&tx_cfg, pio_get_dreq(g_sd.pio, g_sd.sm, true));
-
-    dma_channel_config rx_cfg = dma_channel_get_default_config((uint)g_sd.rx_dma);
-    channel_config_set_transfer_data_size(&rx_cfg, DMA_SIZE_8);
-    channel_config_set_read_increment(&rx_cfg, false);
-    channel_config_set_write_increment(&rx_cfg, write_inc);
-    channel_config_set_dreq(&rx_cfg, pio_get_dreq(g_sd.pio, g_sd.sm, false));
-
-    dma_channel_configure(
-        (uint)g_sd.rx_dma,
-        &rx_cfg,
-        dst,
-        &g_sd.pio->rxf[g_sd.sm],
-        len,
-        false
-    );
-
-    dma_channel_configure(
-        (uint)g_sd.tx_dma,
-        &tx_cfg,
-        &g_sd.pio->txf[g_sd.sm],
-        &g_sd_tx_ff,
-        len,
-        false
-    );
-
-    dma_start_channel_mask((1u << (uint)g_sd.rx_dma) | (1u << (uint)g_sd.tx_dma));
 }
 
 bool sd_card_init(void) {
@@ -311,10 +249,6 @@ bool sd_card_init(void) {
     }
 
     g_sd.card_ready = false;
-    g_sd.done_flag = false;
-    g_sd.dma_busy = false;
-    g_sd.stage = SD_DMA_STAGE_IDLE;
-
     pio_spi_set_baudrate(SD_INIT_BAUD_HZ);
 
     bool is_sdhc = false;
@@ -328,35 +262,6 @@ bool sd_card_init(void) {
     return true;
 }
 
-void sd_card_deinit(void) {
-    if (!g_sd.hw_ready) {
-        return;
-    }
-
-    if (g_sd.dma_busy) {
-        dma_channel_abort((uint)g_sd.rx_dma);
-        dma_channel_abort((uint)g_sd.tx_dma);
-        g_sd.dma_busy = false;
-        g_sd.stage = SD_DMA_STAGE_IDLE;
-    }
-
-    cs_deselect();
-    pio_sm_set_enabled(g_sd.pio, g_sd.sm, false);
-    pio_remove_program(g_sd.pio, &sd_spi_program, g_sd.offset);
-    pio_sm_unclaim(g_sd.pio, g_sd.sm);
-
-    dma_channel_unclaim((uint)g_sd.tx_dma);
-    dma_channel_unclaim((uint)g_sd.rx_dma);
-
-    pio_set_input_sync_bypass_with_mask(g_sd.pio, 0u, 1u << SD_PIN_MISO);
-
-    g_sd.tx_dma = -1;
-    g_sd.rx_dma = -1;
-    g_sd.hw_ready = false;
-    g_sd.card_ready = false;
-    g_sd.baud_hz = 0u;
-}
-
 bool sd_card_is_sdhc(void) {
     return g_sd.is_sdhc;
 }
@@ -365,8 +270,8 @@ uint32_t sd_card_get_baudrate(void) {
     return g_sd.baud_hz;
 }
 
-bool sd_card_read_block_start(uint32_t block_idx, uint8_t dst[SD_BLOCK_SIZE]) {
-    if (!g_sd.card_ready || g_sd.dma_busy || dst == NULL) {
+bool sd_card_read_block(uint32_t block_idx, uint8_t dst[SD_BLOCK_SIZE]) {
+    if (!g_sd.card_ready || dst == NULL) {
         return false;
     }
 
@@ -391,56 +296,17 @@ bool sd_card_read_block_start(uint32_t block_idx, uint8_t dst[SD_BLOCK_SIZE]) {
         return false;
     }
 
-    pio_spi_wait_idle();
-    while (!pio_sm_is_rx_fifo_empty(g_sd.pio, g_sd.sm)) {
-        (void)pio_sm_get(g_sd.pio, g_sd.sm);
-    }
+    pio_spi_read_blocking(0xFFu, dst, SD_BLOCK_SIZE);
+    (void)pio_spi_xfer(0xFFu);
+    (void)pio_spi_xfer(0xFFu);
 
-    g_sd.done_flag = false;
-    g_sd.dma_busy = true;
-    g_sd.stage = SD_DMA_STAGE_PAYLOAD;
-
-    arm_rx_tx_dma(dst, SD_BLOCK_SIZE, true);
-    return true;
-}
-
-bool sd_card_read_block_poll(void) {
-    if (!g_sd.dma_busy) {
-        return g_sd.done_flag;
-    }
-
-    if (dma_channel_is_busy((uint)g_sd.rx_dma) ||
-        dma_channel_is_busy((uint)g_sd.tx_dma)) {
-        return false;
-    }
-
-    if (g_sd.stage == SD_DMA_STAGE_PAYLOAD) {
-        g_sd.stage = SD_DMA_STAGE_CRC;
-        arm_rx_tx_dma(g_sd_crc_buf, sizeof(g_sd_crc_buf), false);
-        return false;
-    }
-
-    pio_spi_wait_idle();
-    g_sd.stage = SD_DMA_STAGE_IDLE;
-    g_sd.dma_busy = false;
     cs_deselect();
     (void)pio_spi_xfer(0xFFu);
-    g_sd.done_flag = true;
-    return true;
-}
-
-bool sd_card_read_block(uint32_t block_idx, uint8_t dst[SD_BLOCK_SIZE]) {
-    if (!sd_card_read_block_start(block_idx, dst)) {
-        return false;
-    }
-    while (!sd_card_read_block_poll()) {
-        tight_loop_contents();
-    }
     return true;
 }
 
 bool sd_card_write_block(uint32_t block_idx, const uint8_t src[SD_BLOCK_SIZE]) {
-    if (!g_sd.card_ready || g_sd.dma_busy || src == NULL) {
+    if (!g_sd.card_ready || src == NULL) {
         return false;
     }
 

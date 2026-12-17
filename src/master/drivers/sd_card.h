@@ -2,13 +2,12 @@
 #define SD_CARD_H
 
 #include <stdbool.h>
-#include <stddef.h>
 #include <stdint.h>
 
 #include "hardware/pio.h"
 
 /*
- * Dedicated PIO, GPIO, and DMA resources for SD card SPI.
+ * Dedicated PIO and GPIO resources for SD card SPI.
  * Isolated from nibble_bus (pio0/pio1, GPIO 0..5, 10..21).
  */
 #define SD_SPI_PIO       pio2
@@ -22,19 +21,10 @@
 #define SD_BLOCK_SIZE    512u
 
 /**
- * Initialize the PIO SPI hardware, claim dedicated DMA channels, and run the
- * SD card initialization sequence (CMD0 -> CMD8 -> ACMD41 -> CMD58), then
- * switch the SPI clock to SD_RUN_BAUD_HZ.
- *
- * Safe to call again if initialization previously failed.
+ * Initialize the PIO SPI hardware and run the SD card initialization sequence
+ * (CMD0 -> CMD8 -> ACMD41 -> CMD58), then switch the SPI clock to SD_RUN_BAUD_HZ.
  */
 bool sd_card_init(void);
-
-/**
- * Release the PIO state machine, PIO program, and DMA channels claimed by
- * sd_card_init().
- */
-void sd_card_deinit(void);
 
 /**
  * Return true if the initialized card reported SDHC/SDXC block addressing
@@ -48,25 +38,7 @@ bool sd_card_is_sdhc(void);
 uint32_t sd_card_get_baudrate(void);
 
 /**
- * Start a non-blocking single-block read (CMD17) into dst[SD_BLOCK_SIZE]
- * using paired PIO RX/TX DMA channels.
- *
- * block_idx is always a 512-byte logical block index; SDSC byte-address
- * scaling is handled internally.
- */
-bool sd_card_read_block_start(uint32_t block_idx, uint8_t dst[SD_BLOCK_SIZE]);
-
-/**
- * Poll an active DMA block read. Advances from the 512-byte payload stage to
- * the 2-byte CRC stage and deasserts CS once complete.
- *
- * Returns true when the transfer has finished.
- */
-bool sd_card_read_block_poll(void);
-
-/**
- * Blocking single-block read convenience wrapper around
- * sd_card_read_block_start() and sd_card_read_block_poll().
+ * Blocking single-block read (CMD17) into dst[SD_BLOCK_SIZE].
  */
 bool sd_card_read_block(uint32_t block_idx, uint8_t dst[SD_BLOCK_SIZE]);
 
