@@ -131,10 +131,6 @@ picotool load -f build/src/worker/worker.uf2 //flashes worker uf2 to the connect
 sudo picocom -b 115200 /dev/ttyACM0 //allows for viewing of the output by monitoring the terminal 
 ```
 
-- Connect all the Picos power and ground to a shared 3v3 and GND respectively 
-- Connect the SD card on Pins 6-9 (as defined in)
-- Connect 1-3 worker Picos to the following pins (as defined in src/common/bus_config.h)
-Note that the data wires consist of the base and the 3 PIN values above it, such that each worker pico takes up 6 consecutive pins on the master pico 
 
 ``` c
 //master-side connectiosn
