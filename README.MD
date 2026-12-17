@@ -113,7 +113,7 @@ Master sends a job to the worker:
 - The master polls for the READY signal and transmits the job data over the 4-bit data bus, sending one nibble per clock cycle.
 - The worker's PIO state machine receives the incoming nibbles.
 - DMA transfers the received data into the worker's memory.
-- Once the complete data block has been received, the worker deasserts READY and begins computation. <br>
+- Once the complete data block has been received, the worker deasserts READY and begins computation. <br><br>
 Worker returns the result:
 - After completing its computation, the worker asserts READY again to indicate that its result is available.
 - The master detects READY and initiates a read transaction.
