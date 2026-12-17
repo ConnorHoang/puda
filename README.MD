@@ -124,11 +124,12 @@ Worker returns the result
 ### Scheduler
 The scheduler keeps track of each worker pico in a fsm with 5 states:
 
-WORKER_IDLE: Worker is available and signals READY. The scheduler can assign it a job.
-WORKER_SENDING: Master is transmitting the input data block to the worker.
-WORKER_BUSY: Worker is using its dual cores to compute its assigned job.
-WORKER_RECEIVING_RESULT: Master is receiving the worker's computed result.
-WORKER_WAITING_FOR_READY: Result has been collected; scheduler waits for the worker to return to its ready condition.
+- WORKER_IDLE: Worker is available and signals READY. The scheduler can assign it a job.
+- WORKER_SENDING: Master is transmitting the input data block to the worker.
+- WORKER_BUSY: Worker is using its dual cores to compute its assigned job.
+- WORKER_RECEIVING_RESULT: Master is receiving the worker's computed result.
+- WORKER_WAITING_FOR_READY: Result has been collected; scheduler waits for the worker to return to its ready condition.
+
 The scheduler continuously iterates over the workers and services each one's current state. Since every worker has its own state, the scheduler can dispatch a new job to an available worker while other workers are still computing or returning results. This approach avoids waiting for one worker to finish before assigning work to another. It also allows the master to keep track of job assignments, collect completed results, and update the corresponding output matrix elements. It also is responsible for breaking up the matrix into jobs for the worker picos.
 
 ### SD Card
