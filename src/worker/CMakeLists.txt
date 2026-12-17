@@ -3,6 +3,7 @@ add_executable(worker
     worker_bus.c
     compute.c
 
+    ../common/core1.c
     ../common/nibble_bus.c
 )
 
