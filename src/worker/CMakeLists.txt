@@ -2,7 +2,9 @@ add_executable(worker
     main.c
     worker_bus.c
     compute.c
+    mac_dsp.s
 
+    ../common/core1.c
     ../common/nibble_bus.c
 )
 

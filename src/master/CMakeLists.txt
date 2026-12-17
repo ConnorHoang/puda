@@ -1,6 +1,6 @@
 add_executable(master
     main.c
-    core1.c
+    ../common/core1.c
     scheduler.c
     master_bus.c
     worker_comm.c

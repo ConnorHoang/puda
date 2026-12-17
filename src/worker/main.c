@@ -3,9 +3,13 @@
 #include "bus_config.h"
 #include "worker_bus.h"
 #include "compute.h"
+#include "core1.h"
 
 int main(void) {
     stdio_init_all();
+    core1_init();
+    sleep_ms(10000);
+    printf("Hello\n");
 
 #ifdef PICO_DEFAULT_LED_PIN
     gpio_init(PICO_DEFAULT_LED_PIN);
